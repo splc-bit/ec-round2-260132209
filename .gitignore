@@ -1,0 +1,47 @@
+# ============================================================
+# ec-round2-260132209 · 构建产物与禁止提交项
+# 原则：构建能重新生成的一律不入库；能复现工程的一律入库
+# ============================================================
+
+# ---- 构建输出（CMake / CubeMX）----
+build/
+cmake-build-*/
+out/
+*.o
+*.obj
+*.elf
+*.bin
+*.hex
+*.map
+*.list
+*.su
+*.d
+*.la
+
+# ---- 调试器 / IDE 临时文件 ----
+.vscode/
+.idea/
+JLinkLog.txt
+openocd.log
+*.log
+*.bak
+
+# ---- 任务书 2.4 禁止项：Keil / IAR 工程文件 ----
+*.uvprojx
+*.uvoptx
+*.ewp
+*.eww
+*.ewd
+
+# ---- 操作系统 ----
+Thumbs.db
+desktop.ini
+.DS_Store
+
+# ---- 以下必须提交，不要加进忽略列表 ----
+# *.ioc            CubeMX 工程文件（评审要用它重新生成做对照）
+# CMakeLists.txt   根构建脚本
+# CMakePresets.json  Debug/Release 预设
+# cmake/           工具链文件 cmake/gcc-arm-none-eabi.cmake
+# Core/ Drivers/   源码
+# README.md AI.MD  交付物
