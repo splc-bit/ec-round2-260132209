@@ -21,7 +21,7 @@
 
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
-
+#include<stdio.h>
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -65,7 +65,19 @@ static void MX_USB_PCD_Init(void);
 
 /* Private user code ---------------------------------------------------------*/
 /* USER CODE BEGIN 0 */
-
+int __io_putchar(int ch){
+  HAL_UART_Transmit(&huart1,(uint8_t*)&ch,1,10);
+  return ch;
+}
+static const char *reset_cause(void){
+  if (__HAL_RCC_GET_FLAG(RCC_FLAG_PORRST))  return "POR/PDR";
+  if (__HAL_RCC_GET_FLAG(RCC_FLAG_SFTRST))  return "SOFTWARE";
+  if (__HAL_RCC_GET_FLAG(RCC_FLAG_IWDGRST)) return "IWDG";
+  if (__HAL_RCC_GET_FLAG(RCC_FLAG_WWDGRST)) return "WWDG";
+  if (__HAL_RCC_GET_FLAG(RCC_FLAG_LPWRRST)) return "LOWPOWER";
+  if (__HAL_RCC_GET_FLAG(RCC_FLAG_PINRST))  return "PIN";
+  return "UNKNOWN";
+}
 /* USER CODE END 0 */
 
 /**
@@ -102,7 +114,12 @@ int main(void)
   MX_USART1_UART_Init();
   MX_USB_PCD_Init();
   /* USER CODE BEGIN 2 */
-
+  printf("\r\n===== ec-round2-260132209 =====\r\n");
+  printf("SYSCLK : %lu Hz\r\n", (unsigned long)HAL_RCC_GetSysClockFreq());
+  printf("HCLK   : %lu Hz\r\n", (unsigned long)HAL_RCC_GetHCLKFreq());
+  printf("PCLK1  : %lu Hz\r\n", (unsigned long)HAL_RCC_GetPCLK1Freq());
+  printf("reset  : %s\r\n", reset_cause());
+  __HAL_RCC_CLEAR_RESET_FLAGS();
   /* USER CODE END 2 */
 
   /* Infinite loop */
