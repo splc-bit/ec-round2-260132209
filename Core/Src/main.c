@@ -49,7 +49,14 @@ UART_HandleTypeDef huart1;
 PCD_HandleTypeDef hpcd_USB_FS;
 
 /* USER CODE BEGIN PV */
+typedef enum { LED_BLINK = 0, LED_ON, LED_OFF } led_mode_t;
 
+static led_mode_t    s_led_mode   = LED_BLINK;
+static uint32_t      s_blink_tick = 0;
+static uint32_t      s_btn_tick   = 0;
+static uint8_t       s_btn_last   = 1;
+static uint8_t       s_btn_hold   = 0;
+static GPIO_PinState s_led_level  = GPIO_PIN_SET;
 /* USER CODE END PV */
 
 /* Private function prototypes -----------------------------------------------*/
@@ -77,6 +84,19 @@ static const char *reset_cause(void){
   if (__HAL_RCC_GET_FLAG(RCC_FLAG_LPWRRST)) return "LOWPOWER";
   if (__HAL_RCC_GET_FLAG(RCC_FLAG_PINRST))  return "PIN";
   return "UNKNOWN";
+}
+static void led_write(GPIO_PinState st)
+{
+    HAL_GPIO_WritePin(GPIOC, GPIO_PIN_13, st);
+}
+
+static const char *led_mode_name(led_mode_t m)
+{
+    switch (m) {
+        case LED_BLINK: return "BLINK";
+        case LED_ON:    return "ON";
+        default:        return "OFF";
+    }
 }
 /* USER CODE END 0 */
 
@@ -129,6 +149,38 @@ int main(void)
     /* USER CODE END WHILE */
 
     /* USER CODE BEGIN 3 */
+    uint8_t btn = (HAL_GPIO_ReadPin(KEY_GPIO_Port, KEY_Pin) == GPIO_PIN_SET);
+
+    /* --- 按键消抖 --- */
+    if (btn != s_btn_last) {
+        s_btn_tick = HAL_GetTick();
+        s_btn_last = btn;
+    }
+    if ((HAL_GetTick() - s_btn_tick) >= 20 && btn == 0 && !s_btn_hold) {
+        s_btn_hold  = 1;
+        s_led_mode  = (led_mode_t)((s_led_mode + 1) % 3);
+        printf("key -> %s\r\n", led_mode_name(s_led_mode));
+    }
+    if (btn == 1) {
+        s_btn_hold = 0;
+    }
+
+    /* --- 按模式驱动 LED --- */
+    switch (s_led_mode) {
+    case LED_BLINK:
+        if ((HAL_GetTick() - s_blink_tick) >= 500) {
+            s_blink_tick = HAL_GetTick();
+            s_led_level  = (s_led_level == GPIO_PIN_SET) ? GPIO_PIN_RESET : GPIO_PIN_SET;
+            led_write(s_led_level);
+        }
+        break;
+    case LED_ON:
+        led_write(GPIO_PIN_RESET);   /* 低 = 亮 */
+        break;
+    case LED_OFF:
+        led_write(GPIO_PIN_SET);     /* 高 = 灭 */
+        break;
+    }
   }
   /* USER CODE END 3 */
 }
@@ -152,7 +204,7 @@ void SystemClock_Config(void)
   RCC_OscInitStruct.HSIState = RCC_HSI_ON;
   RCC_OscInitStruct.PLL.PLLState = RCC_PLL_ON;
   RCC_OscInitStruct.PLL.PLLSource = RCC_PLLSOURCE_HSE;
-  RCC_OscInitStruct.PLL.PLLMUL = RCC_PLL_MUL6;
+  RCC_OscInitStruct.PLL.PLLMUL = RCC_PLL_MUL9;
   if (HAL_RCC_OscConfig(&RCC_OscInitStruct) != HAL_OK)
   {
     Error_Handler();
@@ -167,12 +219,12 @@ void SystemClock_Config(void)
   RCC_ClkInitStruct.APB1CLKDivider = RCC_HCLK_DIV2;
   RCC_ClkInitStruct.APB2CLKDivider = RCC_HCLK_DIV1;
 
-  if (HAL_RCC_ClockConfig(&RCC_ClkInitStruct, FLASH_LATENCY_1) != HAL_OK)
+  if (HAL_RCC_ClockConfig(&RCC_ClkInitStruct, FLASH_LATENCY_2) != HAL_OK)
   {
     Error_Handler();
   }
   PeriphClkInit.PeriphClockSelection = RCC_PERIPHCLK_USB;
-  PeriphClkInit.UsbClockSelection = RCC_USBCLKSOURCE_PLL;
+  PeriphClkInit.UsbClockSelection = RCC_USBCLKSOURCE_PLL_DIV1_5;
   if (HAL_RCCEx_PeriphCLKConfig(&PeriphClkInit) != HAL_OK)
   {
     Error_Handler();
@@ -357,20 +409,20 @@ static void MX_GPIO_Init(void)
   __HAL_RCC_GPIOB_CLK_ENABLE();
 
   /*Configure GPIO pin Output Level */
-  HAL_GPIO_WritePin(GPIOC, GPIO_PIN_13, GPIO_PIN_RESET);
+  HAL_GPIO_WritePin(GPIOC, GPIO_PIN_13, GPIO_PIN_SET);
 
   /*Configure GPIO pin : PC13 */
   GPIO_InitStruct.Pin = GPIO_PIN_13;
-  GPIO_InitStruct.Mode = GPIO_MODE_OUTPUT_PP;
+  GPIO_InitStruct.Mode = GPIO_MODE_OUTPUT_OD;
   GPIO_InitStruct.Pull = GPIO_NOPULL;
   GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
   HAL_GPIO_Init(GPIOC, &GPIO_InitStruct);
 
-  /*Configure GPIO pin : PC14 */
-  GPIO_InitStruct.Pin = GPIO_PIN_14;
+  /*Configure GPIO pin : KEY_Pin */
+  GPIO_InitStruct.Pin = KEY_Pin;
   GPIO_InitStruct.Mode = GPIO_MODE_INPUT;
-  GPIO_InitStruct.Pull = GPIO_NOPULL;
-  HAL_GPIO_Init(GPIOC, &GPIO_InitStruct);
+  GPIO_InitStruct.Pull = GPIO_PULLUP;
+  HAL_GPIO_Init(KEY_GPIO_Port, &GPIO_InitStruct);
 
   /* USER CODE BEGIN MX_GPIO_Init_2 */
 
